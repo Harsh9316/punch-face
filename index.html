@@ -75,6 +75,7 @@ h1{font:400 clamp(44px,11vw,64px)/1 Bangers,Impact,sans-serif;letter-spacing:.03
     <div class="lede" style="margin:0">punches landed</div>
     <div class="best" id="best"></div>
     <button class="btn" id="again">Play again</button>
+    <button class="btn sec" id="shareLink">Share with link</button>
     <button class="btn sec" id="share">Copy score</button>
     <button class="btn sec" id="change">Change face</button>
     <div class="toast" id="toast"></div>
@@ -253,6 +254,12 @@ $('again').addEventListener('click',begin);
 $('change').addEventListener('click',()=>{$('end').hidden=true;$('start').hidden=false});
 $('share').addEventListener('click',async()=>{
   const txt=`I landed ${score} punches on ${name||'the face'} in 60 seconds. Beat that!`;
+  try{await navigator.clipboard.writeText(txt);$('toast').textContent='Copied — paste it anywhere.'}catch(e){$('toast').textContent=txt}
+});
+const GAME_URL='https://punch-face-beta.vercel.app/';
+$('shareLink').addEventListener('click',async()=>{
+  const txt=`I landed ${score} punches in 60 seconds in ${name?`Punch ${name}`:'Punch the Face'}. Can you beat that? ${GAME_URL}`;
+  if(navigator.share)try{await navigator.share({text:txt});return}catch(e){if(e.name==='AbortError')return}
   try{await navigator.clipboard.writeText(txt);$('toast').textContent='Copied — paste it anywhere.'}catch(e){$('toast').textContent=txt}
 });
 document.addEventListener('keydown',e=>{if(e.key==='Enter'&&!running&&!$('start').hidden)begin()});
