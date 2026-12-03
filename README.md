@@ -4,7 +4,8 @@ A single-file browser game. Upload a face photo (or use the built-in cartoon fac
 
 - Combos, synthesised sound effects, and a best score saved in your browser
 - Optional name for your opponent
-- Photos are processed in the browser and never uploaded
+- Photos are processed in the browser and never uploaded by the game
+- Shareable score card with the face, score and game link
 
 ## Run locally
 

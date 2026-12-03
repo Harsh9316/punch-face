@@ -65,7 +65,7 @@ h1{font:400 clamp(44px,11vw,64px)/1 Bangers,Impact,sans-serif;letter-spacing:.03
     <label class="drop" id="drop">Tap to add a face photo<input type="file" id="file" accept="image/*" aria-label="Upload a face photo"></label>
     <div class="row"><input type="text" id="nm" maxlength="20" placeholder="Their name (optional)" aria-label="Name"></div>
     <button class="btn" id="go">Start</button>
-    <p class="note">No photo? You'll get a cartoon face. Photos never leave your device. Just for fun — be kind.</p>
+    <p class="note">No photo? You'll get a cartoon face. Photos are never uploaded; yours appears on the score card only if you share it. Just for fun — be kind.</p>
   </div>
 </div>
 <div class="ov" id="end" hidden>
@@ -75,7 +75,7 @@ h1{font:400 clamp(44px,11vw,64px)/1 Bangers,Impact,sans-serif;letter-spacing:.03
     <div class="lede" style="margin:0">punches landed</div>
     <div class="best" id="best"></div>
     <button class="btn" id="again">Play again</button>
-    <button class="btn sec" id="shareLink">Share with link</button>
+    <button class="btn sec" id="shareLink">Share score card</button>
     <button class="btn sec" id="share">Copy score</button>
     <button class="btn sec" id="change">Change face</button>
     <div class="toast" id="toast"></div>
@@ -248,6 +248,7 @@ function finish(){
   running=false;bell();
   if(score>best){best=score;try{localStorage.setItem('ptf-best',best)}catch(e){}}
   $('fin').textContent=score;$('best').textContent=score>=best&&score>0?'New best!':`Best: ${best}`;
+  makeCard();
   $('endT').textContent=name?`${name} has had enough!`:"Time's up!";$('toast').textContent='';
   setTimeout(()=>{$('end').hidden=false},500);
 }
@@ -259,10 +260,33 @@ $('share').addEventListener('click',async()=>{
   try{await navigator.clipboard.writeText(txt);$('toast').textContent='Copied — paste it anywhere.'}catch(e){$('toast').textContent=txt}
 });
 const GAME_URL='https://punch-face-beta.vercel.app/';
+const gameName=()=>name?`Punch ${name}`:'Punch the Face';
+/* score card image, built on this device */
+let cardFile=null;
+function drawCard(){
+  const c=document.createElement('canvas');c.width=c.height=1080;const g=c.getContext('2d');
+  const bg=g.createLinearGradient(0,0,0,1080);bg.addColorStop(0,'#0f1120');bg.addColorStop(1,'#1d2146');
+  g.fillStyle=bg;g.fillRect(0,0,1080,1080);
+  g.save();g.beginPath();g.arc(540,290,170,0,7);g.clip();g.drawImage(faceImg,370,120,340,340);g.restore();
+  g.lineWidth=14;g.strokeStyle='#ffd23f';g.beginPath();g.arc(540,290,175,0,7);g.stroke();
+  g.textAlign='center';
+  const text=(t,y,size,col)=>{g.font=`700 ${size}px Arial,Helvetica,sans-serif`;g.fillStyle=col;g.fillText(t,540,y,1000)};
+  text(score,788,270,'#ff3b3b');g.translate(-8,-8);text(score,788,270,'#ffd23f');g.translate(8,8);
+  text('PUNCHES IN 60 SECONDS',890,56,'#f4f1ea');
+  text(`${gameName()} · ${new URL(GAME_URL).host}`,1000,40,'#ffd23f');
+  return c;
+}
+function makeCard(){ // prepared ahead, so the tap can open the share menu straight away
+  cardFile=null;
+  drawCard().toBlob(b=>{if(b)cardFile=new File([b],'punch-score.png',{type:'image/png'})},'image/png');
+}
 $('shareLink').addEventListener('click',async()=>{
-  const txt=`I landed ${score} punches in 60 seconds in ${name?`Punch ${name}`:'Punch the Face'}. Can you beat that? ${GAME_URL}`;
-  if(navigator.share)try{await navigator.share({text:txt});return}catch(e){if(e.name==='AbortError')return}
-  try{await navigator.clipboard.writeText(txt);$('toast').textContent='Copied — paste it anywhere.'}catch(e){$('toast').textContent=txt}
+  const txt=`I landed ${score} punches in 60 seconds in ${gameName()}. Can you beat that? ${GAME_URL}`;
+  const withCard=cardFile&&navigator.canShare&&navigator.canShare({files:[cardFile]});
+  if(navigator.share)try{await navigator.share(withCard?{files:[cardFile],text:txt}:{text:txt});return}catch(e){if(e.name==='AbortError')return}
+  // no share menu: save the picture and copy the message
+  if(cardFile){const a=document.createElement('a');a.href=URL.createObjectURL(cardFile);a.download=cardFile.name;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000)}
+  try{await navigator.clipboard.writeText(txt);$('toast').textContent=cardFile?'Picture saved, message copied.':'Copied — paste it anywhere.'}catch(e){$('toast').textContent=txt}
 });
 document.addEventListener('keydown',e=>{if(e.key==='Enter'&&!running&&!$('start').hidden)begin()});
 }
