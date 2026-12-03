@@ -1,0 +1,262 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>Punch the Face</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Bangers&family=Inter:wght@400;600;800&display=swap" rel="stylesheet">
+<style>
+/* VOICE: loud, cheeky arcade parody
+   IDEA: a boxing-ring arcade cabinet at night
+   PICTURE: the live game canvas itself, faces flying up like fruit
+   COLOUR: deep navy ring, hot red gloves, yellow impact accent
+   TYPE: Bangers for comic-book shouts, Inter for UI
+   LAYOUT: HUD bar on top, full-bleed canvas, overlay cards for setup/end */
+:root{color-scheme:dark;--bg:#0d1020;--panel:#171b33;--ink:#f4f1ea;--dim:#9aa0c3;--red:#ff3b3b;--yel:#ffd23f}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0;height:100%;background:var(--bg);color:var(--ink);font:16px/1.5 Inter,system-ui,sans-serif;overflow:hidden;touch-action:manipulation;-webkit-user-select:none;user-select:none}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<style>
+#game{position:fixed;inset:0;display:flex;flex-direction:column}
+.hud{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:10px max(4vw,14px);background:linear-gradient(#0d1020,#0d102000);position:relative;z-index:2}
+.stat{font-family:Bangers,Impact,sans-serif;letter-spacing:.04em;font-size:clamp(22px,5vw,32px);line-height:1}
+.stat small{display:block;font:600 12px Inter,sans-serif;color:var(--dim);letter-spacing:0}
+.stat.t{color:var(--yel);text-align:right}
+.mute{width:44px;height:44px;border-radius:50%;border:2px solid #ffffff30;background:var(--panel);color:var(--ink);font-size:18px;cursor:pointer}
+.mute:focus-visible,button:focus-visible,input:focus-visible{outline:3px solid var(--yel);outline-offset:2px}
+#cv{flex:1;width:100%;display:block;cursor:crosshair}
+</style>
+<div id="game">
+  <div class="hud">
+    <div class="stat"><small>Punches</small><span id="sc">0</span></div>
+    <button class="mute" id="mute" aria-label="Toggle sound">♪</button>
+    <div class="stat t"><small>Time</small><span id="tm">60</span></div>
+  </div>
+  <canvas id="cv"></canvas>
+</div>
+
+<style>
+.ov{position:fixed;inset:0;z-index:5;display:grid;place-items:center;padding:16px;background:radial-gradient(circle at 50% 30%,#2a1030cc,#0d1020f2 70%)}
+.ov[hidden]{display:none}
+.card{width:min(440px,100%);background:var(--panel);border:2px solid #ffffff18;border-radius:22px;padding:26px 22px;text-align:center;box-shadow:0 20px 60px #0008}
+h1{font:400 clamp(44px,11vw,64px)/1 Bangers,Impact,sans-serif;letter-spacing:.03em;margin:0 0 6px;color:var(--yel);text-shadow:4px 4px 0 var(--red);text-wrap:balance}
+.lede{color:var(--dim);margin:0 0 18px}
+.drop{display:grid;place-items:center;gap:8px;margin:0 auto 14px;width:150px;height:150px;border-radius:50%;border:3px dashed #ffffff40;background:#0d1020 center/cover no-repeat;cursor:pointer;color:var(--dim);font-size:13px;font-weight:600;position:relative;overflow:hidden}
+.drop.has{border:4px solid var(--yel);color:transparent}
+.drop input{position:absolute;inset:0;opacity:0;cursor:pointer}
+.row{display:flex;gap:8px;margin-bottom:14px}
+.row input[type=text]{flex:1;height:48px;border-radius:12px;border:2px solid #ffffff25;background:#0d1020;color:var(--ink);font:16px Inter,sans-serif;padding:0 14px}
+.btn{height:54px;width:100%;border:0;border-radius:14px;background:var(--red);color:#fff;font:400 28px/1 Bangers,Impact,sans-serif;letter-spacing:.06em;cursor:pointer;box-shadow:0 5px 0 #a3161a;transition:transform .08s}
+.btn:active{transform:translateY(4px);box-shadow:0 1px 0 #a3161a}
+.btn.sec{background:#2b3160;box-shadow:0 5px 0 #161a38;font-size:22px;margin-top:12px}
+.note{font-size:13px;color:var(--dim);margin:14px 0 0}
+.big{font:400 clamp(72px,20vw,110px)/1 Bangers,Impact,sans-serif;color:var(--yel);text-shadow:5px 5px 0 var(--red);margin:4px 0}
+.best{color:var(--dim);font-size:14px;margin-bottom:16px}
+.toast{min-height:20px;font-size:13px;color:var(--yel);margin-top:8px}
+</style>
+<div class="ov" id="start">
+  <div class="card">
+    <h1 id="title">Punch the Face</h1>
+    <p class="lede">Upload anyone's face. You have 60 seconds. Tap the flying faces to punch them.</p>
+    <label class="drop" id="drop">Tap to add a face photo<input type="file" id="file" accept="image/*" aria-label="Upload a face photo"></label>
+    <div class="row"><input type="text" id="nm" maxlength="20" placeholder="Their name (optional)" aria-label="Name"></div>
+    <button class="btn" id="go">Start</button>
+    <p class="note">No photo? You'll get a cartoon face. Photos never leave your device. Just for fun — be kind.</p>
+  </div>
+</div>
+<div class="ov" id="end" hidden>
+  <div class="card">
+    <h1 style="font-size:36px" id="endT">Time's up!</h1>
+    <div class="big" id="fin">0</div>
+    <div class="lede" style="margin:0">punches landed</div>
+    <div class="best" id="best"></div>
+    <button class="btn" id="again">Play again</button>
+    <button class="btn sec" id="share">Copy score</button>
+    <button class="btn sec" id="change">Change face</button>
+    <div class="toast" id="toast"></div>
+  </div>
+</div>
+
+<script>
+{
+const $=id=>document.getElementById(id);
+const cv=$('cv'),cx=cv.getContext('2d');
+let W=0,H=0,DPR=1;
+function fit(){DPR=Math.min(devicePixelRatio||1,2);W=cv.clientWidth;H=cv.clientHeight;cv.width=W*DPR;cv.height=H*DPR;cx.setTransform(DPR,0,0,DPR,0,0)}
+const ro=new ResizeObserver(fit);ro.observe(cv);
+
+/* ---------- face image ---------- */
+let faceImg=null,name='';
+function cartoon(){
+  const c=document.createElement('canvas');c.width=c.height=256;const g=c.getContext('2d');
+  const gr=g.createRadialGradient(100,90,20,128,128,128);gr.addColorStop(0,'#ffd9b0');gr.addColorStop(1,'#e0a070');
+  g.fillStyle=gr;g.fillRect(0,0,256,256);
+  g.fillStyle='#3a2414';g.beginPath();g.ellipse(128,40,120,60,0,Math.PI,0);g.fill();
+  g.fillStyle='#fff';[[90,115],[166,115]].forEach(([x,y])=>{g.beginPath();g.ellipse(x,y,22,18,0,0,7);g.fill()});
+  g.fillStyle='#222';[[94,118],[162,118]].forEach(([x,y])=>{g.beginPath();g.arc(x,y,9,0,7);g.fill()});
+  g.strokeStyle='#3a2414';g.lineWidth=8;g.lineCap='round';
+  g.beginPath();g.moveTo(66,86);g.lineTo(110,96);g.moveTo(190,86);g.lineTo(146,96);g.stroke();
+  g.strokeStyle='#8a3a2a';g.lineWidth=7;g.beginPath();g.arc(128,200,34,Math.PI*1.15,Math.PI*1.85);g.stroke();
+  g.fillStyle='#d08860';g.beginPath();g.ellipse(128,155,12,18,0,0,7);g.fill();
+  const im=new Image();im.src=c.toDataURL();return im;
+}
+$('file').addEventListener('change',e=>{
+  const f=e.target.files[0];if(!f)return;
+  const r=new FileReader();
+  r.onload=()=>{
+    const im=new Image();
+    im.onload=()=>{ // square crop, centred slightly high (faces sit in upper half)
+      const s=Math.min(im.width,im.height),c=document.createElement('canvas');c.width=c.height=320;
+      const sx=(im.width-s)/2,sy=Math.max(0,(im.height-s)*0.3);
+      c.getContext('2d').drawImage(im,sx,sy,s,s,0,0,320,320);
+      const out=new Image();out.src=c.toDataURL('image/jpeg',.9);faceImg=out;
+      const d=$('drop');d.style.backgroundImage=`url(${out.src})`;d.classList.add('has');
+    };
+    im.src=r.result;
+  };
+  r.readAsDataURL(f);
+});
+$('nm').addEventListener('input',()=>{name=$('nm').value.trim();$('title').textContent=name?`Punch ${name}`:'Punch the Face';document.title=$('title').textContent});
+
+/* ---------- sound (synthesised, no files) ---------- */
+let ac=null,muted=false;
+function audio(){try{ac=ac||new (window.AudioContext||window.webkitAudioContext)();if(ac.state==='suspended')ac.resume()}catch(e){ac=null}}
+function punchSfx(combo){
+  if(muted||!ac)return;const t=ac.currentTime;
+  const len=.15,buf=ac.createBuffer(1,ac.sampleRate*len,ac.sampleRate),d=buf.getChannelData(0);
+  for(let i=0;i<d.length;i++)d[i]=(Math.random()*2-1)*Math.pow(1-i/d.length,3);
+  const n=ac.createBufferSource();n.buffer=buf;const f=ac.createBiquadFilter();f.type='lowpass';f.frequency.value=1800;
+  const g=ac.createGain();g.gain.value=.7;n.connect(f).connect(g).connect(ac.destination);n.start(t);
+  const o=ac.createOscillator(),og=ac.createGain();o.type='sine';o.frequency.setValueAtTime(180+combo*12,t);o.frequency.exponentialRampToValueAtTime(45,t+.18);
+  og.gain.setValueAtTime(.8,t);og.gain.exponentialRampToValueAtTime(.001,t+.2);o.connect(og).connect(ac.destination);o.start(t);o.stop(t+.22);
+}
+function whiff(){if(muted||!ac)return;const t=ac.currentTime,o=ac.createOscillator(),g=ac.createGain();o.type='triangle';o.frequency.setValueAtTime(500,t);o.frequency.exponentialRampToValueAtTime(200,t+.1);g.gain.setValueAtTime(.08,t);g.gain.exponentialRampToValueAtTime(.001,t+.12);o.connect(g).connect(ac.destination);o.start(t);o.stop(t+.13)}
+function bell(){if(muted||!ac)return;const t=ac.currentTime;[880,1320].forEach((fq,i)=>{const o=ac.createOscillator(),g=ac.createGain();o.frequency.value=fq;g.gain.setValueAtTime(.25/(i+1),t);g.gain.exponentialRampToValueAtTime(.001,t+1.2);o.connect(g).connect(ac.destination);o.start(t);o.stop(t+1.2)})}
+$('mute').addEventListener('click',()=>{muted=!muted;$('mute').textContent=muted?'×':'♪';$('mute').style.opacity=muted?.5:1});
+
+/* ---------- game state ---------- */
+const DUR=60;
+let faces=[],parts=[],pops=[],score=0,timeLeft=DUR,running=false,last=0,spawnT=0,combo=0,lastHit=0,shake=0,startAt=0;
+function reset(){faces=[];parts=[];pops=[];score=0;combo=0;timeLeft=DUR;spawnT=0;$('sc').textContent=0;$('tm').textContent=DUR}
+function spawn(){
+  const r=Math.max(38,Math.min(W,H)*0.11)*(0.85+Math.random()*.35);
+  const x=r+Math.random()*(W-2*r);
+  const elapsed=DUR-timeLeft, speedUp=1+elapsed/50;
+  const vy=-(Math.sqrt(2*900*(H*(.55+Math.random()*.35))));
+  faces.push({x,y:H+r,r,vx:(W/2-x)*.6*Math.random()+(Math.random()-.5)*120,vy,rot:0,vr:(Math.random()-.5)*2,hit:0,dead:false,g:900*speedUp*speedUp*.8,sq:0});
+}
+function burst(x,y,n,col){for(let i=0;i<n;i++){const a=Math.random()*7,s=150+Math.random()*350;parts.push({x,y,vx:Math.cos(a)*s,vy:Math.sin(a)*s,life:.5+Math.random()*.3,c:col[i%col.length],sz:3+Math.random()*5})}}
+const WORDS=['POW!','BAM!','WHAM!','SMACK!','BOOM!','THWACK!','KAPOW!'];
+
+function hitAt(px,py){
+  if(!running)return;
+  for(let i=faces.length-1;i>=0;i--){
+    const f=faces[i];if(f.hit)continue;
+    if(Math.hypot(px-f.x,py-f.y)<f.r*1.08){
+      f.hit=1;f.sq=1;f.vx=(f.x-px)*8+(Math.random()-.5)*300;f.vy=-250;f.vr=(Math.random()<.5?-1:1)*12;
+      const now=performance.now();combo=now-lastHit<900?combo+1:1;lastHit=now;
+      score+=1;$('sc').textContent=score;
+      shake=Math.min(14,6+combo*1.5);
+      burst(px,py,14+combo*2,['#ffd23f','#ff3b3b','#fff']);
+      pops.push({x:px,y:py-f.r*.6,t:0,txt:combo>=3?`${combo}x COMBO!`:WORDS[Math.random()*WORDS.length|0],big:combo>=3});
+      punchSfx(combo);if(navigator.vibrate)try{navigator.vibrate(25)}catch(e){}
+      return;
+    }
+  }
+  combo=0;whiff();pops.push({x:px,y:py,t:0,txt:'miss',small:true});
+}
+cv.addEventListener('pointerdown',e=>{e.preventDefault();const b=cv.getBoundingClientRect();hitAt(e.clientX-b.left,e.clientY-b.top)});
+
+/* ---------- drawing ---------- */
+function drawRing(){
+  const g=cx.createRadialGradient(W/2,H*.35,10,W/2,H*.5,Math.max(W,H)*.8);g.addColorStop(0,'#1f2550');g.addColorStop(1,'#0d1020');
+  cx.fillStyle=g;cx.fillRect(0,0,W,H);
+  // spotlight
+  cx.fillStyle='#ffffff08';cx.beginPath();cx.moveTo(W*.42,0);cx.lineTo(W*.58,0);cx.lineTo(W*.85,H);cx.lineTo(W*.15,H);cx.fill();
+  // ropes
+  [.62,.76,.9].forEach((p,i)=>{cx.strokeStyle=i===1?'#f4f1ea30':'#ff3b3b55';cx.lineWidth=5;cx.beginPath();cx.moveTo(0,H*p);cx.quadraticCurveTo(W/2,H*p+12,W,H*p);cx.stroke()});
+  cx.fillStyle='#ffffff0a';cx.font=`400 ${Math.min(W*.2,160)}px Bangers,Impact,sans-serif`;cx.textAlign='center';cx.textBaseline='middle';
+  cx.fillText(name?name.toUpperCase():'PUNCH!',W/2,H*.42);
+}
+function drawFace(f){
+  cx.save();cx.translate(f.x,f.y);cx.rotate(f.rot);
+  const sx=1+f.sq*.35,sy=1-f.sq*.3;cx.scale(sx,sy);
+  cx.fillStyle='#0006';cx.beginPath();cx.ellipse(6,10,f.r,f.r,0,0,7);cx.fill();
+  cx.save();cx.beginPath();cx.arc(0,0,f.r,0,7);cx.clip();
+  cx.drawImage(faceImg,-f.r,-f.r,f.r*2,f.r*2);
+  if(f.hit){cx.fillStyle=`rgba(255,40,40,${.35*Math.max(f.sq,.4)})`;cx.fillRect(-f.r,-f.r,f.r*2,f.r*2)}
+  cx.restore();
+  cx.lineWidth=Math.max(3,f.r*.07);cx.strokeStyle=f.hit?'#ff3b3b':'#ffd23f';cx.beginPath();cx.arc(0,0,f.r,0,7);cx.stroke();
+  if(f.hit){ // dizzy stars
+    cx.fillStyle='#ffd23f';const t=performance.now()/150;
+    for(let i=0;i<3;i++){const a=t+i*2.1;star(Math.cos(a)*f.r*.8,-f.r*1.05+Math.sin(a)*f.r*.15,f.r*.14)}
+  }
+  cx.restore();
+}
+function star(x,y,r){cx.beginPath();for(let i=0;i<10;i++){const a=i*Math.PI/5-Math.PI/2,rr=i%2?r*.45:r;cx.lineTo(x+Math.cos(a)*rr,y+Math.sin(a)*rr)}cx.closePath();cx.fill()}
+
+/* ---------- loop ---------- */
+function frame(now){
+  const dt=Math.min(.05,(now-last)/1000||0);last=now;
+  if(running){
+    timeLeft=Math.max(0,DUR-(now-startAt)/1000);const s=Math.ceil(timeLeft);
+    if($('tm').textContent!=s)$('tm').textContent=s;
+    $('tm').style.color=timeLeft<10?'#ff3b3b':'';
+    spawnT-=dt;const elapsed=DUR-timeLeft;
+    if(spawnT<=0){const k=1+(elapsed>20&&Math.random()<.35)+(elapsed>40&&Math.random()<.3);for(let i=0;i<k;i++)spawn();spawnT=Math.max(.35,1.1-elapsed*.012)}
+    if(timeLeft<=0)finish();
+  }
+  for(const f of faces){f.vy+=(f.hit?1600:f.g)*dt;f.x+=f.vx*dt;f.y+=f.vy*dt;f.rot+=f.vr*dt;f.sq*=Math.pow(.02,dt);if(f.y>H+f.r*2&&f.vy>0)f.dead=true}
+  faces=faces.filter(f=>!f.dead);
+  for(const p of parts){p.vy+=700*dt;p.x+=p.vx*dt;p.y+=p.vy*dt;p.life-=dt}
+  parts=parts.filter(p=>p.life>0);
+  for(const p of pops)p.t+=dt;pops=pops.filter(p=>p.t<.7);
+  shake*=Math.pow(.001,dt);
+
+  cx.save();if(shake>.3)cx.translate((Math.random()-.5)*shake,(Math.random()-.5)*shake);
+  drawRing();
+  if(faceImg&&faceImg.complete)faces.forEach(drawFace);
+  for(const p of parts){cx.globalAlpha=Math.min(1,p.life*2);cx.fillStyle=p.c;cx.fillRect(p.x,p.y,p.sz,p.sz)}
+  cx.globalAlpha=1;cx.textAlign='center';cx.textBaseline='middle';
+  for(const p of pops){
+    const a=1-p.t/.7,sc=p.small?1:1+Math.min(p.t*6,1)*.4;
+    cx.globalAlpha=a;cx.save();cx.translate(p.x,p.y-p.t*60);cx.scale(sc,sc);
+    const fs=p.small?18:p.big?44:34;cx.font=`400 ${fs}px Bangers,Impact,sans-serif`;
+    if(!p.small){cx.lineWidth=6;cx.strokeStyle='#ff3b3b';cx.strokeText(p.txt,0,0)}
+    cx.fillStyle=p.small?'#9aa0c3':'#ffd23f';cx.fillText(p.txt,0,0);cx.restore();
+  }
+  cx.globalAlpha=1;cx.restore();
+  requestAnimationFrame(frame);
+}
+requestAnimationFrame(frame);
+
+/* ---------- flow ---------- */
+let best=0;try{best=+localStorage.getItem('ptf-best')||0}catch(e){}
+function begin(){
+  audio();if(!faceImg)faceImg=cartoon();
+  $('start').hidden=true;$('end').hidden=true;reset();bell();
+  running=true;startAt=performance.now();
+}
+function finish(){
+  running=false;bell();
+  if(score>best){best=score;try{localStorage.setItem('ptf-best',best)}catch(e){}}
+  $('fin').textContent=score;$('best').textContent=score>=best&&score>0?'New best!':`Best: ${best}`;
+  $('endT').textContent=name?`${name} has had enough!`:"Time's up!";$('toast').textContent='';
+  setTimeout(()=>{$('end').hidden=false},500);
+}
+$('go').addEventListener('click',begin);
+$('again').addEventListener('click',begin);
+$('change').addEventListener('click',()=>{$('end').hidden=true;$('start').hidden=false});
+$('share').addEventListener('click',async()=>{
+  const txt=`I landed ${score} punches on ${name||'the face'} in 60 seconds. Beat that!`;
+  try{await navigator.clipboard.writeText(txt);$('toast').textContent='Copied — paste it anywhere.'}catch(e){$('toast').textContent=txt}
+});
+document.addEventListener('keydown',e=>{if(e.key==='Enter'&&!running&&!$('start').hidden)begin()});
+}
+</script>
+</body>
+</html>
