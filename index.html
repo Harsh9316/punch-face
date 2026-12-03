@@ -144,11 +144,13 @@ const DUR=60;
 let faces=[],parts=[],pops=[],score=0,timeLeft=DUR,running=false,last=0,spawnT=0,combo=0,lastHit=0,shake=0,startAt=0;
 function reset(){faces=[];parts=[];pops=[];score=0;combo=0;timeLeft=DUR;spawnT=0;$('sc').textContent=0;$('tm').textContent=DUR}
 function spawn(){
-  const r=Math.max(38,Math.min(W,H)*0.11)*(0.85+Math.random()*.35);
+  const r=Math.max(38,Math.min(W,H)*0.11)*(0.7+Math.random()*.75);
   const x=r+Math.random()*(W-2*r);
   const elapsed=DUR-timeLeft, speedUp=1+elapsed/50;
-  const vy=-(Math.sqrt(2*900*(H*(.55+Math.random()*.35))));
-  faces.push({x,y:H+r,r,vx:(W/2-x)*.6*Math.random()+(Math.random()-.5)*120,vy,rot:0,vr:(Math.random()-.5)*2,hit:0,dead:false,g:900*speedUp*speedUp*.8,sq:0});
+  const g=900*speedUp*speedUp*.8;
+  const peakY=r+Math.random()*H*.6; // highest point of the arc, random every time
+  const vy=-Math.sqrt(2*g*(H+r-peakY)); // same g as the fall, so late faces still fly high
+  faces.push({x,y:H+r,r,vx:(W/2-x)*.6*Math.random()+(Math.random()-.5)*120,vy,rot:0,vr:(Math.random()-.5)*2,hit:0,dead:false,g,sq:0});
 }
 function burst(x,y,n,col){for(let i=0;i<n;i++){const a=Math.random()*7,s=150+Math.random()*350;parts.push({x,y,vx:Math.cos(a)*s,vy:Math.sin(a)*s,life:.5+Math.random()*.3,c:col[i%col.length],sz:3+Math.random()*5})}}
 const WORDS=['POW!','BAM!','WHAM!','SMACK!','BOOM!','THWACK!','KAPOW!'];
