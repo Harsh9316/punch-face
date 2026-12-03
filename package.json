@@ -1,0 +1,16 @@
+{
+  "name": "punch-face",
+  "version": "1.0.0",
+  "description": "A single-file browser game. Upload a face photo and punch the flying faces in 60 seconds.",
+  "private": true,
+  "scripts": {
+    "dev": "echo 'Open index.html in a browser. No build step required.'",
+    "lint": "echo 'No linter configured for this static HTML project.'"
+  },
+  "keywords": ["game", "browser", "vanilla-js"],
+  "author": "",
+  "license": "ISC",
+  "dependencies": {
+    "@vercel/analytics": "^1.1.1"
+  }
+}
